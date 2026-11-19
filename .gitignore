@@ -1,0 +1,15 @@
+# Visual Studio / VS Code
+.vs/
+.vscode/
+*.user
+*.suo
+# Build output
+**/bin/
+**/obj/
+# Local settings and secrets
+.env
+.env.*
+**/secrets.json
+# OS
+.DS_Store
+Thumbs.db
