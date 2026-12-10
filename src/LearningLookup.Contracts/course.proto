@@ -1,0 +1,63 @@
+syntax = "proto3";
+
+option csharp_namespace = "LearningLookup.Contracts.Course";
+
+package learninglookup.course;
+
+service CourseService {
+  rpc GetCourses (GetCoursesRequest) returns (GetCoursesResponse);
+  rpc GetCourse (GetCourseRequest) returns (GetCourseResponse);
+  rpc GetEnrollments (GetEnrollmentsRequest) returns (GetEnrollmentsResponse);
+  rpc UpdateEnrollmentStatus (UpdateEnrollmentStatusRequest) returns (UpdateEnrollmentStatusResponse);
+}
+
+message GetCoursesRequest {
+  string semester = 1;
+  string status = 2;
+}
+
+message GetCoursesResponse {
+  repeated CourseDto courses = 1;
+}
+
+message GetCourseRequest {
+  int32 id = 1;
+}
+
+message GetCourseResponse {
+  CourseDto course = 1;
+}
+
+message GetEnrollmentsRequest {
+  int32 student_id = 1;
+  string semester = 2;
+  string course_id = 3;
+  string status = 4;
+}
+
+message GetEnrollmentsResponse {
+  repeated EnrollmentDto enrollments = 1;
+}
+
+message UpdateEnrollmentStatusRequest {
+  int32 enrollment_id = 1;
+  string status = 2;
+}
+
+message UpdateEnrollmentStatusResponse {
+  EnrollmentDto enrollment = 1;
+}
+
+message CourseDto {
+  int32 id = 1;
+  string course_code = 2;
+  string title = 3;
+  string semester = 4;
+}
+
+message EnrollmentDto {
+  int32 id = 1;
+  int32 student_id = 2;
+  int32 course_id = 3;
+  string status = 4;
+}

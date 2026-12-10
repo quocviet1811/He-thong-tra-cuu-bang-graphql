@@ -1,83 +1,85 @@
-# De tai 19 - He thong tra cuu du lieu hoc tap (ban khoi dau v0.1)
+# Đề tài 19 - Hệ thống tra cứu dữ liệu học tập bằng GraphQL
 
-## Muc dich
-Day la **project mau REST API de thuc hanh 2 bai dau** cua mon Phat trien Ung dung, chua phai he thong GraphQL hoan chinh.
-Code ASP.NET Core Minimal API duoc **tai su dung va dieu chinh tu project Bai2.2/Catalog.Api** de lam viec voi Sinh vien va Hoc phan.
+Project minh họa kiến trúc nhiều service: GraphQL API tổng hợp dữ liệu từ Student Service và Course Service qua gRPC.
 
-## Da lam duoc
-- Tao project .NET 8 Web API bang C#.
-- Luu danh sach sinh vien va hoc phan tam thoi trong RAM (`List<T>`).
-- Lay danh sach, lay chi tiet theo ID (HTTP GET).
-- Them sinh vien va hoc phan (HTTP POST).
-- Kiem tra thong tin rong, ma bi trung, so tin chi khong hop le.
-- Tra ma HTTP `200 OK`, `201 Created`, `400 Bad Request`, `404 Not Found`.
-- Kiem thu bang Postman (da co file Collection de import).
+## Kiến trúc
 
-## Chua lam (bat buoc o de tai cuoi ky)
-- **GraphQL**: endpoint `POST /graphql`, schema Student/Course/Enrollment, query long nhau, filter, pagination, mutation.
-- **gRPC**: ket noi GraphQL API toi Student Service va Course Service rieng.
-- **Database**: Student DB va Course DB rieng biet (hien tai tat API la mat du lieu POST).
-- Loc, phan trang theo schema GraphQL; xu ly loi khi service phia sau bi ngat.
+- `src/LearningLookup.GraphQLApi`: GraphQL endpoint `POST /graphql`
+- `src/LearningLookup.StudentService`: gRPC service quản lý sinh viên
+- `src/LearningLookup.CourseService`: gRPC service quản lý học phần và đăng ký
+- `src/LearningLookup.Contracts`: contract `.proto` dùng chung
+- REST API hiện có: bộ mẫu tuần 1 và tuần 2
 
-**Luu y:** Cac endpoint REST trong mau la buoc tap lam quen, khong thay the cho GraphQL/gRPC theo yeu cau de tai 19.
+## Chạy hệ thống
 
-## Yeu cau may
-- .NET SDK 8 (kiem tra `dotnet --version`).
-- VS Code / Visual Studio va Postman.
-- Khong can database hay RabbitMQ, khong can cai NuGet packages them.
-
-## Chay project (PowerShell tai thu muc goc)
+Mở ba terminal tại thư mục gốc:
 
 ```powershell
-dotnet run --project src/LearningLookup.Api --launch-profile http
+dotnet run --project src/LearningLookup.StudentService
+dotnet run --project src/LearningLookup.CourseService
+dotnet run --project src/LearningLookup.GraphQLApi --urls http://localhost:5286
 ```
 
-Mac dinh: `http://localhost:5286` (kiem tra dong `Now listening on:` trong Terminal).
+GraphQL endpoint: `http://localhost:5286/graphql`
 
-## API da co
+## Truy vấn danh sách sinh viên
 
-| Method | Path | Ket qua |
-|---|---|---|
-| GET | `/` | Kiem tra API dang chay |
-| GET | `/students` | Danh sach sinh vien |
-| GET | `/students/1` | Chi tiet sinh vien ID 1 |
-| POST | `/students` | Tao sinh vien moi |
-| GET | `/courses` | Danh sach hoc phan |
-| GET | `/courses/1` | Chi tiet hoc phan ID 1 |
-| POST | `/courses` | Tao hoc phan moi |
-
-POST `http://localhost:5286/students`, Body -> raw -> JSON:
-
-```json
-{
-  "studentCode": "SV004",
-  "fullName": "Pham Van D"
+```graphql
+query {
+  students {
+    id
+    studentCode
+    fullName
+  }
 }
 ```
 
-POST `http://localhost:5286/courses`, Body -> raw -> JSON:
+## Truy vấn sinh viên và học phần lồng nhau
 
-```json
-{
-  "courseCode": "CS104",
-  "title": "Cong nghe phan mem",
-  "credits": 3
+```graphql
+query {
+  student(id: 1) {
+    id
+    studentCode
+    fullName
+    enrollments(semester: "2026-1", status: "REGISTERED") {
+      id
+      status
+      course {
+        id
+        courseCode
+        title
+        semester
+      }
+    }
+  }
 }
 ```
 
-Thu `GET /students/999` de thay `404`, hoac POST ma sinh vien trung (`SV001`) de thay `400`.
+Các tham số lọc của `enrollments` gồm `semester`, `courseId` và `status`.
 
-## Import Postman
-1. Mo Postman, chon **Import**.
-2. Chon file `postman/LearningLookup-v0.1.postman_collection.json`.
-3. Run API truoc; collection co bien `baseUrl = http://localhost:5286`.
-4. Gui cac request GET/POST, kiem tra status va JSON.
+## Mutation cập nhật trạng thái đăng ký
 
-## Trinh tu phat trien de tai (du kien)
-1. v0.1: REST API quan ly sinh vien/hoc phan bang du lieu RAM (da co trong mau).
-2. Sau khi hoc cau truc du lieu/phuc vu truy van: mo rong Enrollment (sinh vien dang ky hoc phan).
-3. Sau khi hoc GraphQL: tao schema Query/Mutation theo de bai va POST `/graphql`.
-4. Sau khi hoc gRPC: tach Student Service / Course Service, ket noi tu GraphQL API.
-5. Sau khi hoc DB: luu du lieu ben vung, bo sung test va README.
+```graphql
+mutation {
+  updateEnrollmentStatus(
+    enrollmentId: 1
+    status: "COMPLETED"
+  ) {
+    id
+    status
+  }
+}
+```
 
-> Neu gui cho ban khac: nguoi nhan nen tu chay, hieu, tu sua va ghi commit dung phan da thuc su thuc hien.
+Các trạng thái hợp lệ: `REGISTERED`, `COMPLETED`, `CANCELLED`.
+
+## Mã lỗi
+
+Course và Student Service ánh xạ lỗi gRPC sang lỗi GraphQL:
+
+- `NOT_FOUND`
+- `INVALID_ARGUMENT`
+- `UNAVAILABLE`
+- `DEADLINE_EXCEEDED`
+- `INTERNAL`

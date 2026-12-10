@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+option csharp_namespace = "LearningLookup.Contracts.Student";
+
+package learninglookup.student;
+
+service StudentService {
+  rpc GetStudents (GetStudentsRequest) returns (GetStudentsResponse);
+  rpc GetStudent (GetStudentRequest) returns (GetStudentResponse);
+}
+
+message GetStudentsRequest {}
+
+message GetStudentsResponse {
+  repeated StudentDto students = 1;
+}
+
+message GetStudentRequest {
+  int32 id = 1;
+}
+
+message GetStudentResponse {
+  StudentDto student = 1;
+}
+
+message StudentDto {
+  int32 id = 1;
+  string student_code = 2;
+  string full_name = 3;
+}
