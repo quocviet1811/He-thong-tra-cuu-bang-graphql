@@ -5,15 +5,13 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LearningLookup.Api", "LearningLookup.Api\LearningLookup.Api.csproj", "{3D93A4D3-814C-43C8-BF14-C3F27B2B6F20}"
 EndProject
-Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{827E0CD3-B72D-47B6-A68D-7590B98EB39B}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LearningLookup.Contracts", "LearningLookup.Contracts\LearningLookup.Contracts.csproj", "{9EB4BEFE-6C6E-436A-BBB6-93AEA73C0DA2}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LearningLookup.Contracts", "src\LearningLookup.Contracts\LearningLookup.Contracts.csproj", "{9EB4BEFE-6C6E-436A-BBB6-93AEA73C0DA2}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LearningLookup.StudentService", "LearningLookup.StudentService\LearningLookup.StudentService.csproj", "{2E37C22C-4ADA-412A-B5A1-4D979C080B3C}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LearningLookup.StudentService", "src\LearningLookup.StudentService\LearningLookup.StudentService.csproj", "{2E37C22C-4ADA-412A-B5A1-4D979C080B3C}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LearningLookup.CourseService", "LearningLookup.CourseService\LearningLookup.CourseService.csproj", "{854DBFF4-9075-4432-B0C7-34A014DC1F93}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LearningLookup.CourseService", "src\LearningLookup.CourseService\LearningLookup.CourseService.csproj", "{854DBFF4-9075-4432-B0C7-34A014DC1F93}"
-EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LearningLookup.GraphQLApi", "src\LearningLookup.GraphQLApi\LearningLookup.GraphQLApi.csproj", "{2294EADF-AC13-4FC7-A19C-87FBD7FC7F7C}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "LearningLookup.GraphQLApi", "LearningLookup.GraphQLApi\LearningLookup.GraphQLApi.csproj", "{2294EADF-AC13-4FC7-A19C-87FBD7FC7F7C}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -88,11 +86,5 @@ Global
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
-	EndGlobalSection
-	GlobalSection(NestedProjects) = preSolution
-		{9EB4BEFE-6C6E-436A-BBB6-93AEA73C0DA2} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
-		{2E37C22C-4ADA-412A-B5A1-4D979C080B3C} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
-		{854DBFF4-9075-4432-B0C7-34A014DC1F93} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
-		{2294EADF-AC13-4FC7-A19C-87FBD7FC7F7C} = {827E0CD3-B72D-47B6-A68D-7590B98EB39B}
 	EndGlobalSection
 EndGlobal
