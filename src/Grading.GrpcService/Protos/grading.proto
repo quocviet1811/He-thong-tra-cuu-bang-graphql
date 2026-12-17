@@ -1,0 +1,20 @@
+syntax = "proto3";
+
+option csharp_namespace = "GrpcSubmission.Grading";
+
+package grpcsubmission.grading;
+
+service GradingService {
+  rpc GradeSubmission (GradeSubmissionRequest) returns (GradeSubmissionReply);
+}
+
+message GradeSubmissionRequest {
+  string submission_id = 1;
+  string content = 2;
+}
+
+message GradeSubmissionReply {
+  string submission_id = 1;
+  int32 score = 2;
+  string feedback = 3;
+}
