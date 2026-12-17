@@ -4,12 +4,13 @@ Project minh họa kiến trúc nhiều service: GraphQL API tổng hợp dữ l
 
 ## Kiến trúc
 
-- `src/LearningLookup.GraphQLApi`: GraphQL endpoint `POST /graphql`
-- `src/LearningLookup.StudentService`: gRPC service quản lý sinh viên
-- `src/LearningLookup.CourseService`: gRPC service quản lý học phần và đăng ký
-- `src/LearningLookup.Contracts`: contract `.proto` dùng chung
-- `src/Submission.Api`: REST API nhận bài nộp từ máy khách
-- `src/Grading.GrpcService`: gRPC service nội bộ chấm bài
+- `LearningLookup.Api`: REST API mẫu về sinh viên và học phần (tuần 1–2)
+- `LearningLookup.GraphQLApi`: GraphQL endpoint `POST /graphql` (tuần 3)
+- `LearningLookup.StudentService`: gRPC service quản lý sinh viên (tuần 3)
+- `LearningLookup.CourseService`: gRPC service quản lý học phần và đăng ký (tuần 3)
+- `LearningLookup.Contracts`: contract `.proto` dùng chung (tuần 3)
+- `Submission.Api`: REST API nhận bài nộp từ máy khách (tuần 4)
+- `Grading.GrpcService`: gRPC service nội bộ chấm bài (tuần 4)
 - `GrpcSubmissionSystem.slnx`: solution chạy riêng hai service EduSubmit
 - REST API hiện có: bộ mẫu tuần 1 và tuần 2
 
@@ -18,9 +19,9 @@ Project minh họa kiến trúc nhiều service: GraphQL API tổng hợp dữ l
 Mở ba terminal tại thư mục gốc:
 
 ```powershell
-dotnet run --project src/LearningLookup.StudentService
-dotnet run --project src/LearningLookup.CourseService
-dotnet run --project src/LearningLookup.GraphQLApi --urls http://localhost:5286
+dotnet run --project LearningLookup.StudentService
+dotnet run --project LearningLookup.CourseService
+dotnet run --project LearningLookup.GraphQLApi --urls http://localhost:5286
 ```
 
 GraphQL endpoint: `http://localhost:5286/graphql`
@@ -91,16 +92,16 @@ Course và Student Service ánh xạ lỗi gRPC sang lỗi GraphQL:
 
 EduSubmit có hai tiến trình:
 
-- `src/Submission.Api`: nhận REST từ máy khách bên ngoài.
-- `src/Grading.GrpcService`: dịch vụ nội bộ chịu trách nhiệm chấm điểm.
+- `Submission.Api`: nhận REST từ máy khách bên ngoài.
+- `Grading.GrpcService`: dịch vụ nội bộ chịu trách nhiệm chấm điểm.
 
 Hai service dùng hợp đồng `grading.proto` để sinh các kiểu request/reply và mã gRPC. Luồng dữ liệu: máy khách gửi JSON tới `POST /api/submissions`, `Submission.Api` tạo `GradeSubmissionRequest`, gọi `Grading.GrpcService` qua gRPC và chuyển reply protobuf thành JSON.
 
 Chạy hai tiến trình trong hai cửa sổ:
 
 ```powershell
-dotnet run --project src/Grading.GrpcService --urls http://localhost:5101
-dotnet run --project src/Submission.Api --urls http://localhost:5100
+dotnet run --project Grading.GrpcService --urls http://localhost:5101
+dotnet run --project Submission.Api --urls http://localhost:5100
 ```
 
 REST endpoint: `http://localhost:5100/api/submissions`

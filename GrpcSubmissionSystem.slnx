@@ -1,6 +1,4 @@
 <Solution>
-  <Folder Name="/src/">
-    <Project Path="src/Submission.Api/Submission.Api.csproj" />
-    <Project Path="src/Grading.GrpcService/Grading.GrpcService.csproj" />
-  </Folder>
+  <Project Path="Submission.Api/Submission.Api.csproj" />
+  <Project Path="Grading.GrpcService/Grading.GrpcService.csproj" />
 </Solution>
