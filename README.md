@@ -9,9 +9,10 @@ Project minh họa kiến trúc nhiều service: GraphQL API tổng hợp dữ l
 - `LearningLookup.StudentService`: gRPC service quản lý sinh viên (tuần 3)
 - `LearningLookup.CourseService`: gRPC service quản lý học phần và đăng ký (tuần 3)
 - `LearningLookup.Contracts`: contract `.proto` dùng chung (tuần 3)
-- `Submission.Api`: REST API nhận bài nộp từ máy khách (tuần 4)
+- `Submission.GrpcApi`: REST API mẫu nhận bài và gọi gRPC chấm bài (tuần 4)
 - `Grading.GrpcService`: gRPC service nội bộ chấm bài (tuần 4)
 - `GrpcSubmissionSystem.slnx`: solution chạy riêng hai service EduSubmit
+- `Submission.Api`, `Grading.Worker`, `EduSubmit.Contracts`: luồng RabbitMQ bất đồng bộ (chương 6)
 - REST API hiện có: bộ mẫu tuần 1 và tuần 2
 
 ## Chạy hệ thống
@@ -88,22 +89,69 @@ Course và Student Service ánh xạ lỗi gRPC sang lỗi GraphQL:
 - `DEADLINE_EXCEEDED`
 - `INTERNAL`
 
-## Tuần 4 - Chương 5: EduSubmit tách nhận bài và chấm bài
+## Tuần 4 - Chương 5: EduSubmit tách nhận bài và chấm bài qua gRPC
 
 EduSubmit có hai tiến trình:
 
-- `Submission.Api`: nhận REST từ máy khách bên ngoài.
+- `Submission.GrpcApi`: nhận REST từ máy khách bên ngoài.
 - `Grading.GrpcService`: dịch vụ nội bộ chịu trách nhiệm chấm điểm.
 
-Hai service dùng hợp đồng `grading.proto` để sinh các kiểu request/reply và mã gRPC. Luồng dữ liệu: máy khách gửi JSON tới `POST /api/submissions`, `Submission.Api` tạo `GradeSubmissionRequest`, gọi `Grading.GrpcService` qua gRPC và chuyển reply protobuf thành JSON.
+Hai service dùng hợp đồng `grading.proto` để sinh các kiểu request/reply và mã gRPC. Luồng dữ liệu: máy khách gửi JSON tới `POST /api/submissions`, `Submission.GrpcApi` tạo `GradeSubmissionRequest`, gọi `Grading.GrpcService` qua gRPC và chuyển reply protobuf thành JSON.
 
 Chạy hai tiến trình trong hai cửa sổ:
 
 ```powershell
 dotnet run --project Grading.GrpcService --urls http://localhost:5101
-dotnet run --project Submission.Api --urls http://localhost:5100
+dotnet run --project Submission.GrpcApi --urls http://localhost:5100
 ```
 
 REST endpoint: `http://localhost:5100/api/submissions`
 
 Submission API có deadline cho lời gọi gRPC và ánh xạ lỗi dịch vụ thành mã HTTP, gồm `503` khi dịch vụ nội bộ không khả dụng và `504` khi hết thời gian chờ.
+
+## Chương 6 - EduSubmit với RabbitMQ
+
+Các project `Submission.Api`, `Grading.Worker` và `EduSubmit.Contracts` ở thư mục gốc tách luồng HTTP khỏi luồng chấm bài:
+
+```text
+Submission.Api
+    ↓ GradingJobMessage
+RabbitMQ: edusubmit.grading.jobs
+    ↓
+Grading.Worker
+```
+
+`EduSubmit.Contracts` dùng chung giữa API và worker. `GradingJobMessage` mang các trường `SubmissionId`, `AssignmentId`, `StudentId`, `AnswerText` và `SubmittedAt`; tên queue được khai báo tại `MessagingNames.GradingQueue`.
+
+Khi nhận `POST /api/submissions`, API tạo `SubmissionId`, gửi công việc vào RabbitMQ và trả `202 Accepted` với `status=Processing` cùng `statusUrl`. Dùng `GET` tại URL đó để xem trạng thái hiện tại. Phần B6 chỉ nêu trạng thái ban đầu `Processing`; worker ACK message sau khi xử lý chấm bài thành công.
+
+### Chạy
+
+Khởi động RabbitMQ:
+
+```powershell
+docker run --name edusubmit-rabbitmq --rm -p 5672:5672 -p 15672:15672 rabbitmq:3-management
+```
+
+Chạy API và worker ở các terminal riêng:
+
+```powershell
+dotnet run --project Submission.Api --urls http://localhost:5200
+dotnet run --project Grading.Worker
+```
+
+### Thử nghiệm queue
+
+- Giữ RabbitMQ và API chạy, dừng worker; gửi bài nộp và API vẫn trả `Processing`.
+- Khởi động lại worker để nhận các message đang chờ.
+- Chạy 2–3 worker và gửi nhiều bài nộp để quan sát RabbitMQ phân phối message giữa các worker.
+
+REST, gRPC và queue đáp ứng các nhu cầu khác nhau:
+
+| Tiêu chí | REST | gRPC | Queue |
+| --- | --- | --- | --- |
+| Kiểu giao tiếp | Đồng bộ | Đồng bộ/streaming | Bất đồng bộ |
+| Kết quả | Thường trả ngay | Thường trả ngay | Có thể trả sau |
+| Coupling thời gian | Cao | Cao | Thấp |
+| Tải đột biến | Xử lý trực tiếp | Xử lý trực tiếp | Có buffer |
+| Phù hợp | API ngoài | API nội bộ nhanh | Công việc nền |

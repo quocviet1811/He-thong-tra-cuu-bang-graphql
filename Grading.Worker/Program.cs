@@ -1,0 +1,84 @@
+using EduSubmit.Contracts;
+using Microsoft.Extensions.Hosting;
+using RabbitMQ.Client;
+using RabbitMQ.Client.Events;
+
+var builder = Host.CreateApplicationBuilder(args);
+builder.Services.AddHostedService<GradingWorker>();
+await builder.Build().RunAsync();
+
+public sealed class GradingWorker(
+    ILogger<GradingWorker> logger,
+    IConfiguration configuration) : BackgroundService
+{
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        var rabbitMqPort = configuration.GetValue<int?>("RabbitMQ:Port") ?? 5672;
+        var connectionFactory = new ConnectionFactory
+        {
+            HostName = "localhost",
+            Port = rabbitMqPort
+        };
+        await using var connection =
+            await connectionFactory.CreateConnectionAsync(stoppingToken);
+        await using var channel = await connection.CreateChannelAsync(
+            cancellationToken: stoppingToken);
+
+        await channel.QueueDeclareAsync(
+            queue: MessagingNames.GradingQueue,
+            durable: true,
+            exclusive: false,
+            autoDelete: false,
+            arguments: null,
+            cancellationToken: stoppingToken);
+        await channel.BasicQosAsync(
+            prefetchSize: 0,
+            prefetchCount: 1,
+            global: false,
+            cancellationToken: stoppingToken);
+
+        var consumer = new AsyncEventingBasicConsumer(channel);
+        consumer.ReceivedAsync += async (_, eventArgs) =>
+        {
+            logger.LogInformation(
+                "Received grading job delivery {DeliveryTag}",
+                eventArgs.DeliveryTag);
+
+            try
+            {
+                var message = System.Text.Json.JsonSerializer
+                    .Deserialize<GradingJobMessage>(eventArgs.Body.Span)
+                    ?? throw new InvalidOperationException("Grading job message is empty.");
+
+                Grade(message);
+                await channel.BasicAckAsync(
+                    deliveryTag: eventArgs.DeliveryTag,
+                    multiple: false,
+                    cancellationToken: stoppingToken);
+            }
+            catch (Exception exception)
+            {
+                logger.LogError(exception, "Failed to process grading job delivery {DeliveryTag}",
+                    eventArgs.DeliveryTag);
+                throw;
+            }
+        };
+
+        await channel.BasicConsumeAsync(
+            queue: MessagingNames.GradingQueue,
+            autoAck: false,
+            consumer: consumer,
+            cancellationToken: stoppingToken);
+
+        await Task.Delay(Timeout.Infinite, stoppingToken);
+    }
+
+    private void Grade(GradingJobMessage message)
+    {
+        logger.LogInformation(
+            "Graded submission {SubmissionId} for assignment {AssignmentId} and student {StudentId}",
+            message.SubmissionId,
+            message.AssignmentId,
+            message.StudentId);
+    }
+}

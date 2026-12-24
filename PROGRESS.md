@@ -21,9 +21,16 @@
 - Da bo sung mapping loi tu gRPC sang ma loi GraphQL.
 
 ## Tuan 04 — Chuong 5: EduSubmit tach nhan bai va cham bai
-- Da tach Submission.Api va Grading.GrpcService thanh hai tien trinh.
+- Da tach Submission.GrpcApi va Grading.GrpcService thanh hai tien trinh.
 - Da them hop dong gRPC grading.proto cho dich vu cham bai.
-- Da them REST endpoint POST /api/submissions va luong REST -> gRPC -> REST.
+- Da them REST endpoint POST /api/submissions va luong REST -> gRPC -> REST trong Submission.GrpcApi.
 - Da xu ly RpcException: INVALID_ARGUMENT, DEADLINE_EXCEEDED, UNAVAILABLE, CANCELLED va INTERNAL.
-- Da them deadline va cancellation cho loi goi gRPC tu Submission.Api.
+- Da them deadline va cancellation cho loi goi gRPC tu Submission.GrpcApi.
 - Da chay thu hai service rieng tren cong 5100 va 5101; khi Grading service dung, REST API tra 503.
+
+## Tuan 05 — Chuong 6: EduSubmit voi RabbitMQ
+- Da them cac project Submission.Api, Grading.Worker va EduSubmit.Contracts o thu muc goc, giu lai luong gRPC cu trong Submission.GrpcApi.
+- Da them `EduSubmit.Contracts` voi `GradingJobMessage` va `MessagingNames.GradingQueue`.
+- Submission.Api publish grading job vao queue `edusubmit.grading.jobs` va tra `202 Accepted`, `Processing` cung URL kiem tra trang thai.
+- Grading.Worker nhan message va ACK sau khi xu ly cham bai thanh cong.
+- Da bo sung lenh chay RabbitMQ bang Docker va huong dan thu nghiem worker dung/chay nhieu worker.

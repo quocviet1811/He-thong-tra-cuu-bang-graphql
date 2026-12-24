@@ -1,98 +1,85 @@
-using System.Net;
-using Grpc.Core;
-using Grpc.Net.Client;
-using GrpcSubmission.Grading;
+using System.Collections.Concurrent;
+using System.Text.Json;
+using EduSubmit.Contracts;
+using RabbitMQ.Client;
 
 var builder = WebApplication.CreateBuilder(args);
-
-builder.WebHost.ConfigureKestrel(options =>
+var rabbitMqPort = builder.Configuration.GetValue<int?>("RabbitMQ:Port") ?? 5672;
+var connectionFactory = new ConnectionFactory
 {
-    options.ListenLocalhost(5100);
-});
-
-var channel = GrpcChannel.ForAddress("http://localhost:5101");
-builder.Services.AddSingleton(channel);
-builder.Services.AddSingleton(
-    _ => new GradingService.GradingServiceClient(channel));
+    HostName = "localhost",
+    Port = rabbitMqPort
+};
+await using var connection = await connectionFactory.CreateConnectionAsync();
+builder.Services.AddSingleton<IConnection>(connection);
+builder.Services.AddSingleton<GradingJobPublisher>();
 
 var app = builder.Build();
+var submissionStatuses = new ConcurrentDictionary<string, string>();
 
 app.MapPost("/api/submissions", async (
-    SubmissionRequest request,
-    GradingService.GradingServiceClient gradingClient,
-    HttpContext httpContext,
+    CreateSubmissionRequest request,
+    GradingJobPublisher publisher,
     CancellationToken cancellationToken) =>
 {
-    if (string.IsNullOrWhiteSpace(request.SubmissionId) ||
-        string.IsNullOrWhiteSpace(request.Content))
+    var submissionId = Guid.NewGuid().ToString();
+    var statusUrl = $"/api/submissions/{submissionId}";
+    var message = new GradingJobMessage(
+        submissionId,
+        request.AssignmentId,
+        request.StudentId,
+        request.AnswerText,
+        DateTimeOffset.UtcNow);
+
+    await publisher.PublishAsync(message, cancellationToken);
+    submissionStatuses[submissionId] = "Processing";
+
+    return Results.Accepted(statusUrl, new
     {
-        return Results.BadRequest(new
-        {
-            code = "INVALID_ARGUMENT",
-            message = "SubmissionId va Content khong duoc de trong."
-        });
-    }
-
-    using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-    using var linked = CancellationTokenSource.CreateLinkedTokenSource(
-        cancellationToken,
-        deadline.Token);
-
-    var callOptions = new CallOptions(
-        cancellationToken: linked.Token,
-        deadline: DateTime.UtcNow.AddSeconds(5));
-
-    try
-    {
-        var reply = await gradingClient.GradeSubmissionAsync(
-            new GradeSubmissionRequest
-            {
-                SubmissionId = request.SubmissionId,
-                Content = request.Content
-            },
-            callOptions);
-
-        return Results.Ok(new SubmissionResult(
-            reply.SubmissionId,
-            reply.Score,
-            reply.Feedback));
-    }
-    catch (RpcException exception)
-    {
-        var (statusCode, code) = exception.StatusCode switch
-        {
-            StatusCode.InvalidArgument => (HttpStatusCode.BadRequest, "INVALID_ARGUMENT"),
-            StatusCode.DeadlineExceeded => (HttpStatusCode.GatewayTimeout, "DEADLINE_EXCEEDED"),
-            StatusCode.Unavailable => (HttpStatusCode.ServiceUnavailable, "UNAVAILABLE"),
-            StatusCode.Cancelled => (HttpStatusCode.RequestTimeout, "CANCELLED"),
-            _ => (HttpStatusCode.InternalServerError, "INTERNAL")
-        };
-
-        return Results.Json(
-            new { code, message = exception.Status.Detail },
-            statusCode: (int)statusCode);
-    }
-    catch (OperationCanceledException) when (deadline.IsCancellationRequested)
-    {
-        return Results.Json(
-            new
-            {
-                code = "DEADLINE_EXCEEDED",
-                message = "Dich vu cham bai khong phan hoi dung han."
-            },
-            statusCode: (int)HttpStatusCode.GatewayTimeout);
-    }
+        submissionId,
+        status = "Processing",
+        statusUrl
+    });
 });
 
-app.MapGet("/", () => Results.Ok(new
-{
-    service = "Submission.Api",
-    protocol = "REST",
-    port = 5100,
-    endpoint = "/api/submissions"
-}));
+app.MapGet("/api/submissions/{submissionId}", (string submissionId) =>
+    submissionStatuses.TryGetValue(submissionId, out var status)
+        ? Results.Ok(new { submissionId, status })
+        : Results.NotFound());
 
 app.Run();
 
-public sealed record SubmissionRequest(string SubmissionId, string Content);
-public sealed record SubmissionResult(string SubmissionId, int Score, string Feedback);
+public sealed record CreateSubmissionRequest(
+    int AssignmentId,
+    int StudentId,
+    string AnswerText);
+
+public sealed class GradingJobPublisher(IConnection connection)
+{
+    public async Task PublishAsync(
+        GradingJobMessage message,
+        CancellationToken cancellationToken)
+    {
+        await using var channel = await connection.CreateChannelAsync(
+            cancellationToken: cancellationToken);
+
+        await channel.QueueDeclareAsync(
+            queue: MessagingNames.GradingQueue,
+            durable: true,
+            exclusive: false,
+            autoDelete: false,
+            arguments: null,
+            cancellationToken: cancellationToken);
+
+        var body = JsonSerializer.SerializeToUtf8Bytes(message);
+        var properties = new BasicProperties { Persistent = true };
+
+        await channel.BasicPublishAsync(
+            exchange: string.Empty,
+            routingKey: MessagingNames.GradingQueue,
+            mandatory: false,
+            basicProperties: properties,
+            body: body,
+            cancellationToken: cancellationToken);
+    }
+}
