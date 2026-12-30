@@ -31,6 +31,13 @@ public sealed class GradingWorker(
             autoDelete: false,
             arguments: null,
             cancellationToken: stoppingToken);
+        await channel.ExchangeDeclareAsync(
+            exchange: MessagingNames.SubmissionEventsExchange,
+            type: ExchangeType.Topic,
+            durable: true,
+            autoDelete: false,
+            arguments: null,
+            cancellationToken: stoppingToken);
         await channel.BasicQosAsync(
             prefetchSize: 0,
             prefetchCount: 1,
@@ -50,7 +57,12 @@ public sealed class GradingWorker(
                     .Deserialize<GradingJobMessage>(eventArgs.Body.Span)
                     ?? throw new InvalidOperationException("Grading job message is empty.");
 
-                Grade(message);
+                var score = Grade(message.AnswerText);
+                await PublishGradedEventAsync(
+                    channel,
+                    message,
+                    score,
+                    stoppingToken);
                 await channel.BasicAckAsync(
                     deliveryTag: eventArgs.DeliveryTag,
                     multiple: false,
@@ -73,12 +85,43 @@ public sealed class GradingWorker(
         await Task.Delay(Timeout.Infinite, stoppingToken);
     }
 
-    private void Grade(GradingJobMessage message)
+    private static int Grade(string answerText)
     {
-        logger.LogInformation(
-            "Graded submission {SubmissionId} for assignment {AssignmentId} and student {StudentId}",
+        var normalized = answerText.Trim();
+        return string.IsNullOrWhiteSpace(normalized) ? 0 : 8;
+    }
+
+    private async Task PublishGradedEventAsync(
+        IChannel channel,
+        GradingJobMessage message,
+        int score,
+        CancellationToken cancellationToken)
+    {
+        var gradedEvent = new SubmissionGradedEvent(
             message.SubmissionId,
-            message.AssignmentId,
-            message.StudentId);
+            message.StudentId,
+            score,
+            "Graded",
+            DateTimeOffset.UtcNow);
+
+        var body = System.Text.Json.JsonSerializer
+            .SerializeToUtf8Bytes(gradedEvent);
+        var properties = new BasicProperties
+        {
+            Persistent = true,
+            Type = nameof(SubmissionGradedEvent)
+        };
+
+        await channel.BasicPublishAsync(
+            exchange: MessagingNames.SubmissionEventsExchange,
+            routingKey: MessagingNames.SubmissionGradedRoutingKey,
+            mandatory: false,
+            basicProperties: properties,
+            body: body,
+            cancellationToken: cancellationToken);
+
+        logger.LogInformation(
+            "Published SubmissionGraded event for submission {SubmissionId}",
+            message.SubmissionId);
     }
 }

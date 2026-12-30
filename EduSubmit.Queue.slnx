@@ -2,4 +2,7 @@
   <Project Path="EduSubmit.Contracts/EduSubmit.Contracts.csproj" />
   <Project Path="Submission.Api/Submission.Api.csproj" />
   <Project Path="Grading.Worker/Grading.Worker.csproj" />
+  <Project Path="Notification.Api/Notification.Api.csproj" />
+  <Project Path="Analytics.Api/Analytics.Api.csproj" />
+  <Project Path="Submission.RealtimeClient/Submission.RealtimeClient.csproj" />
 </Solution>

@@ -155,3 +155,47 @@ REST, gRPC và queue đáp ứng các nhu cầu khác nhau:
 | Coupling thời gian | Cao | Cao | Thấp |
 | Tải đột biến | Xử lý trực tiếp | Xử lý trực tiếp | Có buffer |
 | Phù hợp | API ngoài | API nội bộ nhanh | Công việc nền |
+
+## Chương 7 - Pub/sub và thông báo real-time
+
+Luồng hướng sự kiện của EduSubmit sử dụng topic exchange `edusubmit.submission.events`:
+
+```text
+Submission.Api
+  -> queue edusubmit.grading.jobs
+  -> exchange edusubmit.submission.events: submission.received
+
+Grading.Worker
+  -> exchange edusubmit.submission.events: submission.graded
+
+submission.graded
+  -> edusubmit.notification.submission-graded -> Notification.Api -> SignalR
+  -> edusubmit.analytics.submission-events -> Analytics.Api
+```
+
+Các project mới:
+
+- `Notification.Api`: nhận `SubmissionGraded`, lưu thông báo trong bộ nhớ, đẩy kết quả qua SignalR và ghi `submission-notifications.json`.
+- `Submission.RealtimeClient`: gửi bài nộp, tham gia nhóm SignalR theo `submissionId` và chờ callback `SubmissionGraded`.
+- `Analytics.Api`: tạo queue riêng và nhận cả `SubmissionReceived` lẫn `SubmissionGraded`.
+- `EduSubmit.Contracts`: chứa job và các event dùng chung.
+
+### Chạy hệ thống Chapter 7
+
+Khởi động RabbitMQ:
+
+```powershell
+docker run --name edusubmit-rabbitmq --rm -p 5672:5672 -p 15672:15672 rabbitmq:3-management
+```
+
+Mở các terminal riêng:
+
+```powershell
+dotnet run --project Submission.Api --urls http://localhost:5200
+dotnet run --project Grading.Worker
+dotnet run --project Notification.Api --urls http://localhost:5300
+dotnet run --project Analytics.Api
+dotnet run --project Submission.RealtimeClient -- http://localhost:5200 http://localhost:5300
+```
+
+Console client kết nối `/hubs/submissions`, gửi bài nộp tới `POST /api/submissions`, tham gia nhóm theo `submissionId`, rồi nhận callback `SubmissionGraded`.

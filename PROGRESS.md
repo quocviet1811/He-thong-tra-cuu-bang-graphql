@@ -34,3 +34,12 @@
 - Submission.Api publish grading job vao queue `edusubmit.grading.jobs` va tra `202 Accepted`, `Processing` cung URL kiem tra trang thai.
 - Grading.Worker nhan message va ACK sau khi xu ly cham bai thanh cong.
 - Da bo sung lenh chay RabbitMQ bang Docker va huong dan thu nghiem worker dung/chay nhieu worker.
+
+## Tuan 06 — Chuong 7: Pub/sub va thong bao real-time
+- Da mo rong `EduSubmit.Contracts` voi `SubmissionReceivedEvent` va `SubmissionGradedEvent`.
+- Da them topic exchange `edusubmit.submission.events` voi cac routing key `submission.received` va `submission.graded`.
+- `Submission.Api` phat job vao queue va phat su kien `SubmissionReceived` len topic exchange.
+- `Grading.Worker` chuan bi su kien `SubmissionGraded`, publish thanh cong truoc khi ACK job.
+- Da them `Notification.Api` voi queue rieng `edusubmit.notification.submission-graded`, kho thong bao trong bo nho va SignalR hub `/hubs/submissions`.
+- Da them console `Submission.RealtimeClient` gui bai nho va theo doi thong bao qua nhom SignalR.
+- Da them `Analytics.Api` voi queue rieng `edusubmit.analytics.submission-events`, bind ca hai routing key va ghi log hai loai su kien.
